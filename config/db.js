@@ -2,12 +2,12 @@ import mongoose from 'mongoose';
 
 const connectDB = async () => {
   const mongoUri = process.env.MONGO_URI || 'mongodb://127.0.0.1:27017/vopro_portal';
-  
+
   try {
     const conn = await mongoose.connect(mongoUri, {
       serverSelectionTimeoutMS: 2500
     });
-    console.log(`[VoPro DB] MongoDB Connected to live instance: ${conn.connection.host}/${conn.connection.name}`);
+    console.log(` MongoDB Connected to live instance: ${conn.connection.host}/${conn.connection.name}`);
     return conn;
   } catch (error) {
     console.warn(`[VoPro DB] Live MongoDB connection failed (${error.message}). Checking in-memory fallback...`);
