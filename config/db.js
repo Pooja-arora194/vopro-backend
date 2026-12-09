@@ -7,7 +7,7 @@ const connectDB = async () => {
     const conn = await mongoose.connect(mongoUri, {
       serverSelectionTimeoutMS: 2500
     });
-    console.log(` MongoDB Connected to live instance: ${conn.connection.host}/${conn.connection.name}`);
+    console.log(` MongoDB Connected to live: ${conn.connection.host}/${conn.connection.name}`);
     return conn;
   } catch (error) {
     console.warn(`[VoPro DB] Live MongoDB connection failed (${error.message}). Checking in-memory fallback...`);
