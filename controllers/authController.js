@@ -51,6 +51,23 @@ export const login = async (req, res) => {
       });
     }
 
+    if (user.twoFactorEnabled) {
+      const providedCode = (req.body.twoFactorCode || '').trim().toUpperCase();
+      if (!providedCode) {
+        return res.status(200).json({
+          success: true,
+          requires2FA: true,
+          message: 'Two-factor authentication is enabled. Please enter your 2FA security code.'
+        });
+      }
+      if (providedCode !== (user.twoFactorSecret || '').toUpperCase()) {
+        return res.status(401).json({
+          success: false,
+          message: 'Invalid two-factor authentication code.'
+        });
+      }
+    }
+
     user.lastLogin = new Date();
     await user.save({ validateBeforeSave: false });
 

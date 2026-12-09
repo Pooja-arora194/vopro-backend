@@ -35,6 +35,10 @@ const CompanySchema = new mongoose.Schema({
     type: String,
     default: ''
   },
+  gstin: {
+    type: String,
+    default: ''
+  },
   phone: {
     type: String,
     default: ''
@@ -59,6 +63,12 @@ const CompanySchema = new mongoose.Schema({
   billingContactSet: {
     type: Boolean,
     default: false
+  },
+  billingSummary: {
+    monthlyAmount: { type: Number, default: 0 },
+    billingDate: { type: String, default: '' },
+    dueDate: { type: String, default: '' },
+    creditPeriod: { type: String, default: '' }
   },
   accountStatus: {
     type: String,
@@ -86,6 +96,7 @@ const CompanySchema = new mongoose.Schema({
     type: Boolean,
     default: false
   },
+  contactHistory: [ContactHistorySchema],
   isDeleted: {
     type: Boolean,
     default: false

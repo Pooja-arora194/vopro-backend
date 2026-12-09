@@ -52,6 +52,7 @@ export const updatePermittedInfo = async (req, res) => {
 
     const {
       phone,
+      mainContactEmail,
       website,
       street,
       city,
@@ -82,8 +83,11 @@ export const updatePermittedInfo = async (req, res) => {
       return false;
     };
 
-    if (phone !== undefined && checkFieldChange('Phone Number', company.phone, phone)) {
+    if (phone !== undefined && checkFieldChange('Telephone', company.phone, phone)) {
       company.phone = phone;
+    }
+    if (mainContactEmail !== undefined && checkFieldChange('Main Email', company.mainContactEmail, mainContactEmail)) {
+      company.mainContactEmail = mainContactEmail;
     }
     if (website !== undefined && checkFieldChange('Website', company.website, website)) {
       company.website = website;
@@ -118,7 +122,11 @@ export const updatePermittedInfo = async (req, res) => {
 
     if (changes.length > 0) {
       // Append changes to audit history
+      if (!company.contactHistory) company.contactHistory = [];
       company.contactHistory.push(...changes);
+      company.markModified('address');
+      company.markModified('billingContact');
+      company.markModified('contactHistory');
       await company.save();
 
       // Log to account activity history
@@ -155,12 +163,20 @@ export const updatePermittedInfo = async (req, res) => {
 export const addAuthorizedContact = async (req, res) => {
   try {
     const companyId = req.targetCompanyId || req.params.companyId;
-    const { name, email, phone, jobTitle, department, isBillingContact, isPrimaryContact, isAuthorizedSignatory } = req.body;
+    const { name, email, password, phone, mobile, jobTitle, position, department, isBillingContact, isPrimaryContact, isAuthorizedSignatory } = req.body;
+    const resolvedPosition = (position !== undefined ? position : jobTitle) || '';
 
     if (!name || !email) {
       return res.status(400).json({
         success: false,
         message: 'Name and email are required for adding a contact.'
+      });
+    }
+
+    if (password && password.trim() && password.trim().length < 6) {
+      return res.status(400).json({
+        success: false,
+        message: 'Password must be at least 6 characters.'
       });
     }
 
@@ -177,17 +193,18 @@ export const addAuthorizedContact = async (req, res) => {
       return res.status(404).json({ success: false, message: 'Company not found' });
     }
 
-    // Default temporary password
-    const tempPassword = 'VoProUser2026!';
+    const resolvedPassword = password && password.trim() ? password.trim() : 'VoProUser2026!';
 
     const newContact = await User.create({
       name,
       email: email.toLowerCase().trim(),
-      password: tempPassword,
+      password: resolvedPassword,
+      adminSetPassword: resolvedPassword,
       role: 'customer_user',
       company: companyId,
       phone: phone || '',
-      jobTitle: jobTitle || '',
+      mobile: mobile || '',
+      jobTitle: resolvedPosition,
       department: department || '',
       isBillingContact: !!isBillingContact,
       isPrimaryContact: !!isPrimaryContact,
@@ -218,6 +235,7 @@ export const addAuthorizedContact = async (req, res) => {
     });
 
     newContact.password = undefined;
+    newContact.adminSetPassword = undefined;
 
     res.status(201).json({
       success: true,
@@ -239,7 +257,7 @@ export const updateAuthorizedContact = async (req, res) => {
   try {
     const companyId = req.targetCompanyId || req.params.companyId;
     const { contactId } = req.params;
-    const { name, phone, jobTitle, department, isBillingContact, isAuthorizedSignatory } = req.body;
+    const { name, email, password, phone, mobile, jobTitle, position, department, isBillingContact, isAuthorizedSignatory } = req.body;
 
     const contact = await User.findOne({ _id: contactId, company: companyId });
     if (!contact) {
@@ -249,9 +267,34 @@ export const updateAuthorizedContact = async (req, res) => {
       });
     }
 
+    if (email && email.toLowerCase().trim() !== contact.email) {
+      const normalizedEmail = email.toLowerCase().trim();
+      const duplicate = await User.findOne({ email: normalizedEmail, _id: { $ne: contact._id } });
+      if (duplicate) {
+        return res.status(400).json({
+          success: false,
+          message: 'Another user with this email address already exists.'
+        });
+      }
+      contact.email = normalizedEmail;
+    }
+
+    if (password && password.trim()) {
+      if (password.trim().length < 6) {
+        return res.status(400).json({
+          success: false,
+          message: 'Password must be at least 6 characters.'
+        });
+      }
+      contact.password = password.trim();
+      contact.adminSetPassword = password.trim();
+    }
+
     if (name) contact.name = name;
     if (phone !== undefined) contact.phone = phone;
-    if (jobTitle !== undefined) contact.jobTitle = jobTitle;
+    if (mobile !== undefined) contact.mobile = mobile;
+    if (position !== undefined) contact.jobTitle = position;
+    else if (jobTitle !== undefined) contact.jobTitle = jobTitle;
     if (department !== undefined) contact.department = department;
     if (isBillingContact !== undefined) contact.isBillingContact = isBillingContact;
     if (isAuthorizedSignatory !== undefined) contact.isAuthorizedSignatory = isAuthorizedSignatory;
@@ -260,6 +303,7 @@ export const updateAuthorizedContact = async (req, res) => {
 
     const company = await Company.findById(companyId);
     if (company) {
+      if (!company.contactHistory) company.contactHistory = [];
       company.contactHistory.push({
         field: `Contact (${contact.name})`,
         oldValue: 'Previous Profile',
@@ -280,6 +324,9 @@ export const updateAuthorizedContact = async (req, res) => {
       req,
       visibleToCustomer: true
     });
+
+    contact.password = undefined;
+    contact.adminSetPassword = undefined;
 
     res.status(200).json({
       success: true,

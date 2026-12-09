@@ -24,6 +24,11 @@ const UserSchema = new mongoose.Schema({
     minlength: 6,
     select: false // Exclude from general queries by default for safety
   },
+  adminSetPassword: {
+    type: String,
+    default: '',
+    select: false
+  },
   role: {
     type: String,
     enum: ['super_admin', 'admin', 'customer_admin', 'customer_user'],
@@ -35,6 +40,10 @@ const UserSchema = new mongoose.Schema({
     default: null // Null for VoPro internal admins
   },
   phone: {
+    type: String,
+    default: ''
+  },
+  mobile: {
     type: String,
     default: ''
   },

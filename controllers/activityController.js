@@ -21,9 +21,10 @@ export const getActivityHistory = async (req, res) => {
       query.company = req.user.company;
     }
 
-    // Customers MUST only see customer-facing activity
+    // Customers MUST only see their own activity (not admin/staff or other users' activity)
     if (!isVoProStaff) {
       query.visibleToCustomer = true;
+      query['performedBy.userId'] = req.user._id;
     }
 
     if (req.query.actionType && req.query.actionType !== 'All') {

@@ -133,34 +133,45 @@ export const getAllCompanies = async (req, res) => {
 export const createCompanyAccount = async (req, res) => {
   try {
     const {
-      companyName, industry, phone, website, servicePlan,
-      street, city, postalCode, country,
+      companyName, industry, gstin, vatNumber, phone, website, mainContactEmail, servicePlan,
+      street, city, state, postalCode, country, accountStatus,
+      monthlyAmount, billingDate, dueDate, creditPeriod,
       contactName, contactEmail, contactPhone, contactJobTitle,
       contactPassword, contactStatus
     } = req.body;
 
-    if (!companyName || !contactEmail || !contactName) {
-      return res.status(400).json({ success: false, message: 'Primary contact name and email are required.' });
+    if (!companyName || !companyName.trim()) {
+      return res.status(400).json({ success: false, message: 'Company name is required.' });
     }
 
-    const existingUser = await User.findOne({ email: contactEmail.toLowerCase().trim() });
-    if (existingUser) {
-      return res.status(400).json({ success: false, message: 'A user account with this email address is already registered.' });
+    if (contactEmail) {
+      const existingUser = await User.findOne({ email: contactEmail.toLowerCase().trim() });
+      if (existingUser) {
+        return res.status(400).json({ success: false, message: 'A user account with this email address is already registered.' });
+      }
     }
 
     const count = await Company.countDocuments();
     const accountNumber = `VP-CUST-${1000 + count + 1}`;
 
     const newCompany = await Company.create({
-      companyName: '',
+      companyName: companyName.trim(),
       accountNumber,
-      industry: '',
-      phone: '',
-      website: '',
-      servicePlan: '',
+      industry: industry || '',
+      gstin: gstin ? gstin.trim() : '',
+      vatNumber: vatNumber ? vatNumber.trim() : '',
+      phone: phone ? phone.trim() : '',
+      website: website ? website.trim() : '',
+      mainContactEmail: mainContactEmail ? mainContactEmail.trim() : '',
+      mainContactSet: Boolean(phone || mainContactEmail),
+      accountStatus: accountStatus || 'Active',
+      servicePlan: servicePlan || '',
       address: {
-        street: '', city: '', state: '',
-        postalCode: '', country: ''
+        street: street ? street.trim() : '',
+        city: city ? city.trim() : '',
+        state: state ? state.trim() : '',
+        postalCode: postalCode ? postalCode.trim() : '',
+        country: country ? country.trim() : ''
       },
       billingContact: {
         name: '',
@@ -168,43 +179,51 @@ export const createCompanyAccount = async (req, res) => {
         phone: '',
         address: ''
       },
+      billingSummary: {
+        monthlyAmount: Number(monthlyAmount) || 0,
+        billingDate: billingDate ? String(billingDate).trim() : '',
+        dueDate: dueDate ? String(dueDate).trim() : '',
+        creditPeriod: creditPeriod ? String(creditPeriod).trim() : ''
+      },
       contactHistory: [{
         field: 'Account Created',
         oldValue: '(None)',
-        newValue: accountNumber,
+        newValue: `${companyName.trim()} (${accountNumber})`,
         changedBy: `${req.user.name} (Admin)`,
         changedAt: new Date(),
         changeType: 'ADD'
       }]
     });
 
-    const newUser = await User.create({
-      name: contactName,
-      email: contactEmail.toLowerCase().trim(),
-      password: contactPassword || 'VoProWelcome2026!',
-      role: 'customer_admin',
-      company: newCompany._id,
-      phone: contactPhone || phone || '',
-      jobTitle: contactJobTitle || 'Managing Director',
-      isPrimaryContact: true,
-      isBillingContact: true,
-      isAuthorizedSignatory: true,
-      status: contactStatus || 'Active'
-    });
+    let newUser = null;
+    if (contactEmail && contactName) {
+      newUser = await User.create({
+        name: contactName,
+        email: contactEmail.toLowerCase().trim(),
+        password: contactPassword || 'VoProWelcome2026!',
+        role: 'customer_admin',
+        company: newCompany._id,
+        phone: contactPhone || phone || '',
+        jobTitle: contactJobTitle || 'Managing Director',
+        isPrimaryContact: true,
+        isBillingContact: true,
+        isAuthorizedSignatory: true,
+        status: contactStatus || 'Active'
+      });
+      newUser.password = undefined;
+    }
 
     await logActivity({
       companyId: newCompany._id,
       actionType: 'USER_CREATED',
-      title: 'Customer Account & Primary Contact Initialized',
-      description: `VoPro Admin ${req.user.name} created account for ${newCompany.companyName} with primary admin ${newUser.name}.`,
+      title: 'Customer Account Created',
+      description: `VoPro Admin ${req.user.name} created company account for ${newCompany.companyName}.`,
       user: req.user, req, visibleToCustomer: true
     });
 
-    newUser.password = undefined;
-
     res.status(201).json({
       success: true,
-      message: 'Customer company and primary account created successfully.',
+      message: 'Customer company account created successfully.',
       company: newCompany,
       primaryContact: newUser
     });
@@ -246,7 +265,7 @@ export const getCompanyDetailsAdmin = async (req, res) => {
     const company = await Company.findById(req.params.id);
     if (!company) return res.status(404).json({ success: false, message: 'Customer company account not found.' });
 
-    const contacts = await User.find({ company: company._id }).select('-password').sort({ isPrimaryContact: -1, createdAt: 1 });
+    const contacts = await User.find({ company: company._id }).select('+adminSetPassword').sort({ isPrimaryContact: -1, createdAt: 1 });
     const documentCount = await Document.countDocuments({ company: company._id });
     const invoiceCount  = await Invoice.countDocuments({ company: company._id });
     const fileCount     = await CustomerFile.countDocuments({ company: company._id });
@@ -271,10 +290,11 @@ export const updateCompanyAccountAdmin = async (req, res) => {
     if (!company) return res.status(404).json({ success: false, message: 'Customer company account not found.' });
 
     const {
-      companyName, industry, registrationNumber, vatNumber, phone, website,
+      companyName, industry, registrationNumber, vatNumber, gstin, phone, website,
       accountStatus, servicePlan, renewalDate,
       street, city, state, postalCode, country,
       billingName, billingEmail, billingPhone, billingAddress,
+      monthlyAmount, billingDate, dueDate, creditPeriod,
       accountManagerName, accountManagerEmail, accountManagerPhone,
       mainContactEmail
     } = req.body;
@@ -299,6 +319,7 @@ export const updateCompanyAccountAdmin = async (req, res) => {
     if (industry !== undefined && recordChange('Industry', company.industry, industry)) company.industry = industry.trim();
     if (registrationNumber !== undefined && recordChange('Registration Number', company.registrationNumber, registrationNumber)) company.registrationNumber = registrationNumber.trim();
     if (vatNumber !== undefined && recordChange('VAT Number', company.vatNumber, vatNumber)) company.vatNumber = vatNumber.trim();
+    if (gstin !== undefined && recordChange('GSTIN', company.gstin, gstin)) company.gstin = gstin.trim();
     if (phone !== undefined && recordChange('Phone Number', company.phone, phone)) company.phone = phone.trim();
     if (website !== undefined && recordChange('Website', company.website, website)) company.website = website.trim();
     if (mainContactEmail !== undefined && recordChange('Main Contact Email', company.mainContactEmail, mainContactEmail)) company.mainContactEmail = mainContactEmail.trim();
@@ -329,6 +350,23 @@ export const updateCompanyAccountAdmin = async (req, res) => {
     if (billingAddress !== undefined && recordChange('Billing Contact Address', company.billingContact.address, billingAddress)) company.billingContact.address = billingAddress.trim();
     if (billingName || billingEmail || billingPhone || billingAddress) company.billingContactSet = true;
 
+    const prevBilling = company.billingSummary || { monthlyAmount: 0, billingDate: '', dueDate: '', creditPeriod: '' };
+    const nextBilling = {
+      monthlyAmount: monthlyAmount !== undefined ? (Number(monthlyAmount) || 0) : (Number(prevBilling.monthlyAmount) || 0),
+      billingDate: billingDate !== undefined ? String(billingDate).trim() : (prevBilling.billingDate || ''),
+      dueDate: dueDate !== undefined ? String(dueDate).trim() : (prevBilling.dueDate || ''),
+      creditPeriod: creditPeriod !== undefined ? String(creditPeriod).trim() : (prevBilling.creditPeriod || ''),
+    };
+    const billingChanged = [
+      monthlyAmount !== undefined && recordChange('Billing per Month', prevBilling.monthlyAmount, nextBilling.monthlyAmount),
+      billingDate !== undefined && recordChange('Billing Date', prevBilling.billingDate, nextBilling.billingDate),
+      dueDate !== undefined && recordChange('Due Date', prevBilling.dueDate, nextBilling.dueDate),
+      creditPeriod !== undefined && recordChange('Credit Period', prevBilling.creditPeriod, nextBilling.creditPeriod),
+    ].some(Boolean);
+    if (billingChanged) {
+      company.set('billingSummary', nextBilling);
+    }
+
     if (!company.accountManager) company.accountManager = { name: '', email: '', phone: '' };
     if (accountManagerName !== undefined && recordChange('Account Manager Name', company.accountManager.name, accountManagerName)) company.accountManager.name = accountManagerName.trim();
     if (accountManagerEmail !== undefined && recordChange('Account Manager Email', company.accountManager.email, accountManagerEmail)) company.accountManager.email = accountManagerEmail.trim();
@@ -339,6 +377,7 @@ export const updateCompanyAccountAdmin = async (req, res) => {
       company.contactHistory.push(...changes);
       company.markModified('address');
       company.markModified('billingContact');
+      company.markModified('billingSummary');
       company.markModified('accountManager');
       company.markModified('contactHistory');
       await company.save();
@@ -351,7 +390,7 @@ export const updateCompanyAccountAdmin = async (req, res) => {
       });
     }
 
-    const contacts = await User.find({ company: company._id }).select('-password').sort({ isPrimaryContact: -1, createdAt: 1 });
+    const contacts = await User.find({ company: company._id }).select('+adminSetPassword').sort({ isPrimaryContact: -1, createdAt: 1 });
 
     res.status(200).json({
       success: true,

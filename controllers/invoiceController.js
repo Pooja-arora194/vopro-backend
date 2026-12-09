@@ -176,7 +176,18 @@ export const createInvoice = async (req, res) => {
     const tax = Math.round(subtotal * 0.20 * 100) / 100;
     const totalAmount = Math.round((subtotal + tax) * 100) / 100;
 
-    const generatedInvNumber = invoiceNumber?.trim() || `INV-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`;
+    const generatedInvNumber = (
+      invoiceNumber?.trim() ||
+      `INV-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`
+    ).toUpperCase();
+
+    const existingInvoice = await Invoice.findOne({ invoiceNumber: generatedInvNumber });
+    if (existingInvoice) {
+      return res.status(409).json({
+        success: false,
+        message: `Invoice number "${generatedInvNumber}" already exists. Please use a different invoice number.`
+      });
+    }
 
     const invStatus = status || 'Due';
 
@@ -219,6 +230,12 @@ export const createInvoice = async (req, res) => {
       invoice: populatedInvoice
     });
   } catch (error) {
+    if (error.code === 11000) {
+      return res.status(409).json({
+        success: false,
+        message: 'An invoice with this invoice number already exists. Please use a different invoice number.'
+      });
+    }
     res.status(500).json({
       success: false,
       message: 'Failed to create invoice: ' + error.message
@@ -250,7 +267,20 @@ export const updateInvoice = async (req, res) => {
     } = req.body;
 
     if (companyId) invoice.company = companyId;
-    if (invoiceNumber) invoice.invoiceNumber = invoiceNumber.trim();
+    if (invoiceNumber) {
+      const normalizedNumber = invoiceNumber.trim().toUpperCase();
+      const existingInvoice = await Invoice.findOne({
+        invoiceNumber: normalizedNumber,
+        _id: { $ne: invoice._id }
+      });
+      if (existingInvoice) {
+        return res.status(409).json({
+          success: false,
+          message: `Invoice number "${normalizedNumber}" already exists. Please use a different invoice number.`
+        });
+      }
+      invoice.invoiceNumber = normalizedNumber;
+    }
     if (invoiceDate) invoice.invoiceDate = invoiceDate;
     if (dueDate) invoice.dueDate = dueDate;
     if (notes !== undefined) invoice.notes = notes;
@@ -314,6 +344,12 @@ export const updateInvoice = async (req, res) => {
       invoice: populatedInvoice
     });
   } catch (error) {
+    if (error.code === 11000) {
+      return res.status(409).json({
+        success: false,
+        message: 'An invoice with this invoice number already exists. Please use a different invoice number.'
+      });
+    }
     res.status(500).json({
       success: false,
       message: 'Failed to update invoice: ' + error.message
