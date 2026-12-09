@@ -76,16 +76,6 @@ app.use(express.urlencoded({ extended: true, limit: '20mb' }));
 // Static uploads directory
 app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 
-// Health check endpoint
-app.get('/api/health', (req, res) => {
-  res.status(200).json({
-    status: 'online',
-    portal: 'VoPro Enterprise Customer & Admin Gateway',
-    version: '1.0.0',
-    timestamp: new Date().toISOString()
-  });
-});
-
 // API Routes
 app.use('/api/auth', authRoutes);
 app.use('/api/companies', companyRoutes);
@@ -118,6 +108,5 @@ app.listen(PORT, () => {
   console.log(`=======================================================`);
   console.log(` VoPro Customer Portal API Engine running on port ${PORT}`);
   console.log(` Environment: ${process.env.NODE_ENV || 'development'}`);
-  console.log(` Health check: http://localhost:${PORT}/api/health`);
   console.log(`=======================================================`);
 });
