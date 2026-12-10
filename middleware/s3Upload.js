@@ -24,12 +24,12 @@ const fileFilter = (req, file, cb) => {
   }
 };
 
-// Create a fresh S3Client at request time using a custom multer storage
+// Create a fresh S3Client at request time using a custom multer 
 const createS3Storage = () => {
   const client = new S3Client({
     region: process.env.AWS_REGION,
     credentials: {
-      accessKeyId:     process.env.AWS_ACCESS_KEY_ID,
+      accessKeyId: process.env.AWS_ACCESS_KEY_ID,
       secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY,
     },
   });
@@ -46,8 +46,8 @@ const createS3Storage = () => {
     metadata: (req, file, cb) => {
       cb(null, {
         originalName: file.originalname,
-        uploadedBy:   req.user?._id?.toString() || 'unknown',
-        uploadedAt:   new Date().toISOString(),
+        uploadedBy: req.user?._id?.toString() || 'unknown',
+        uploadedAt: new Date().toISOString(),
       });
     },
   });

@@ -118,6 +118,6 @@ app.listen(PORT, () => {
   console.log(`=======================================================`);
   console.log(` VoPro Customer Portal API Engine running on port ${PORT}`);
   console.log(` Environment: ${process.env.NODE_ENV || 'development'}`);
-  console.log(` Health check: http://localhost:${PORT}/api/health`);
+  console.log(` Health check: http://localhost:${PORT}/api`);
   console.log(`=======================================================`);
 });
