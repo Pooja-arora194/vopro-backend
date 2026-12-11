@@ -75,6 +75,11 @@ export const getAdminOverview = async (req, res) => {
       .sort({ createdAt: -1 })
       .limit(6);
 
+    const recentInvoices = await Invoice.find()
+      .populate('company', 'companyName accountNumber')
+      .sort({ createdAt: -1 })
+      .limit(5);
+
     res.status(200).json({
       success: true,
       stats: {
@@ -85,7 +90,8 @@ export const getAdminOverview = async (req, res) => {
       monthlyInvoices,
       topCustomers,
       recentActivity,
-      recentUploads
+      recentUploads,
+      recentInvoices
     });
   } catch (error) {
     res.status(500).json({ success: false, message: 'Failed to generate admin overview: ' + error.message });

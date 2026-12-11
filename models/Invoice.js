@@ -35,7 +35,7 @@ const InvoiceSchema = new mongoose.Schema({
   },
   currency: {
     type: String,
-    default: 'GBP'
+    default: 'INR'
   },
   status: {
     type: String,
